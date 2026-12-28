@@ -42,11 +42,11 @@ package that runs as a system service, which is not something to pipe unseen
 into a shell.
 
 ```bash
-curl -fsSLO https://github.com/Plan-B-Development/pacman-repo/releases/download/repo/bootstrap.sh
-curl -fsSLO https://github.com/Plan-B-Development/pacman-repo/releases/download/repo/bootstrap.sh.sig
+curl -fsSLO --retry 5 https://github.com/Plan-B-Development/pacman-repo/releases/download/repo/bootstrap.sh
+curl -fsSLO --retry 5 https://github.com/Plan-B-Development/pacman-repo/releases/download/repo/bootstrap.sh.sig
 
 # Verify it was signed by this repository's release key
-curl -fsSL https://raw.githubusercontent.com/Plan-B-Development/pacman-repo/main/keys/ventulus.gpg | gpg --import
+curl -fsSL --retry 5 https://plan-b-development.github.io/pacman-repo/ventulus.gpg | gpg --import
 gpg --verify bootstrap.sh.sig bootstrap.sh
 ```
 
@@ -89,7 +89,7 @@ than just Ventulus.
 #### 1. Trust the signing key
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Plan-B-Development/pacman-repo/main/keys/ventulus.gpg \
+curl -fsSL --retry 5 https://plan-b-development.github.io/pacman-repo/ventulus.gpg \
   | sudo pacman-key --add -
 sudo pacman-key --lsign-key 4AAD6D2DE40D0D10773BF770BC27C5EB2831FCDA
 ```
@@ -165,7 +165,7 @@ Debian 13 and Ubuntu 26.04 LTS. One repository serves both.
 ```bash
 sudo apt install ca-certificates curl gpg
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://raw.githubusercontent.com/Plan-B-Development/pacman-repo/main/keys/ventulus.gpg \
+curl -fsSL --retry 5 https://plan-b-development.github.io/pacman-repo/ventulus.gpg \
   | sudo tee /etc/apt/keyrings/ventulus.asc > /dev/null
 gpg --show-keys /etc/apt/keyrings/ventulus.asc
 ```
@@ -227,7 +227,7 @@ added) stops every `dnf` command instead; fetch it again with the first command
 below.
 
 ```bash
-curl -fsSL https://plan-b-development.github.io/pacman-repo/ventulus.repo \
+curl -fsSL --retry 5 https://plan-b-development.github.io/pacman-repo/ventulus.repo \
   | sudo tee /etc/yum.repos.d/ventulus.repo
 sudo dnf install ventulus
 sudo systemctl enable --now ventulusd
@@ -348,7 +348,7 @@ is always safe and there is no accumulated state to drift.
 6. upload pacman and APT to the `repo` release in a **deliberate order**:
    packages and their signatures first, then the indexes staged under temporary
    names and swapped in by rename
-7. deploy DNF and the manifest to GitHub Pages in one deployment
+7. deploy DNF, the public key and the manifest to GitHub Pages in one deployment
 8. prune the superseded packages from the `repo` release, no sooner than five
    minutes after the swap
 
@@ -370,8 +370,9 @@ swap would turn every upgrade in those two minutes into a 404.
 `verify.yml` then installs from the published result in clean Arch, Debian 13,
 Ubuntu 26.04, Fedora 44 and Fedora 45 containers using the commands above, checks the
 manifest's signature and contents against the Releases, checks that
-`bootstrap.sh` refuses the machines it should, and parses every command on this
-page in bash, zsh and fish. It runs daily on a schedule — because these
+`bootstrap.sh` refuses the machines it should, checks that every URL serving the
+signing key serves the same one, and parses every command on this page in bash,
+zsh and fish. It runs daily on a schedule — because these
 repositories can break with nobody touching them (expired key, deleted asset),
 and the alternative discovery mechanism is a user's upgrade failing.
 
