@@ -7,6 +7,7 @@
 #                                         DEC-503); the daemon .rpm, built once,
 #                                         is in each
 #     <site-dir>/ventulus.repo            baseurl …/rpm/fedora/$releasever/$basearch/
+#     <site-dir>/ventulus.gpg             the public key its gpgkey= names
 #   Every .rpm is signed (rpmsign) and every repodata/repomd.xml carries a
 #   detached armored signature (repomd.xml.asc) for repo_gpgcheck.
 #
@@ -14,7 +15,7 @@
 # source Release's SHA256SUMS; the update manifest describes the Release assets.
 #
 # Needs rpm-sign, createrepo_c and gnupg2 (Fedora), and the signing environment
-# of lib.sh. PAGES_URL and KEY_URL may be overridden for a local test.
+# of lib.sh. PAGES_URL may be overridden for a local test.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -22,7 +23,6 @@ set -euo pipefail
 src=${1:?usage: dnf-repo.sh <verified-dir> <site-dir>}
 site=${2:?usage: dnf-repo.sh <verified-dir> <site-dir>}
 PAGES_URL=${PAGES_URL:-https://plan-b-development.github.io/pacman-repo}
-KEY_URL=${KEY_URL:-https://raw.githubusercontent.com/Plan-B-Development/pacman-repo/main/keys/ventulus.gpg}
 
 mapfile -t daemon < <(find "$src" -name 'ventulusd-*.x86_64.rpm')
 # `ventulus-[0-9]*` cannot match `ventulus-diag-…`: the version starts with a digit.
@@ -74,6 +74,12 @@ forget_signing_key
 # last Release, or rawhide) gets a 404 for its $releasever directory; dnf5 then
 # skips this repository with a warning instead of failing every command. A
 # metadata or package signature failure is still a refusal.
+# gpgkey: exactly ONE URL. dnf5 fetches every URL listed when it imports the key
+# for a package, and fails the install if any of them fails, so a second one is
+# another point of failure and not a fallback. Pages already serves this file and
+# the metadata. A ventulus.repo fetched before 2026-12-28 names keys/ventulus.gpg
+# on raw.githubusercontent.com instead, so that file must stay where it is.
+cp "$PUBLIC_KEY_FILE" "$site/ventulus.gpg"
 cat > "$site/ventulus.repo" <<EOF
 [ventulus]
 name=Ventulus
@@ -81,7 +87,7 @@ baseurl=${PAGES_URL%/}/rpm/fedora/\$releasever/\$basearch/
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=$KEY_URL
+gpgkey=${PAGES_URL%/}/ventulus.gpg
 metadata_expire=6h
 skip_if_unavailable=True
 EOF

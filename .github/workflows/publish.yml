@@ -6,6 +6,7 @@ name: Publish package repositories
 #   pacman  [ventulus]  assets of the rolling `repo` release (tag `repo`)
 #   APT     flat repo   assets of the same release (Debian 13, Ubuntu 26.04)
 #   DNF     per Fedora  GitHub Pages, rpm/fedora/<N>/x86_64/
+#   ventulus.gpg        the public key, on Pages and on the `repo` release
 #   ventulus-updates.json + .sig      GitHub Pages, read by the GUI's update check
 #
 # Two pacman databases, one set of packages. `ventulus.db` is the repository; the
@@ -587,6 +588,7 @@ jobs:
             echo "### Published on Pages"
             find site -name '*.rpm' -printf '- `%P`\n' | sort
             echo "- \`ventulus-updates.json\` (+ \`.sig\`)"
+            echo "- \`ventulus.repo\`, \`ventulus.gpg\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

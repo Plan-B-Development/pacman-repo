@@ -33,10 +33,31 @@ set -euo pipefail
 
 REPO_NAME='ventulus'
 KEY_FPR='4AAD6D2DE40D0D10773BF770BC27C5EB2831FCDA'
-KEY_URL="https://raw.githubusercontent.com/Plan-B-Development/pacman-repo/main/keys/${REPO_NAME}.gpg"
 SERVER_URL='https://github.com/Plan-B-Development/pacman-repo/releases/download/repo'
 PACMAN_CONF='/etc/pacman.conf'
 PROJECTS=(ventulusd ventulus)
+
+# The public signing key, carried here rather than downloaded, so that a failed
+# request cannot stop an install (GitHub's file server answers 503 now and then).
+# Step 1 still checks its fingerprint against KEY_FPR before trusting it. An exact
+# copy of keys/ventulus.gpg: verify.yml's `fingerprint` job compares the two.
+signing_key() {
+    cat <<'KEY'
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mDMEanFjTRYJKwYBBAHaRw8BAQdAa19aVgz7nq3r96bPgueNf+qcbAPWbsFFROxF
+rX6CdH+0JFBsYW5CRGV2ZWxvcG1lbnQgPGNob21lb3BAZ21haWwuY29tPoiWBBMW
+CgA+FiEESq1tLeQNDRB3O/dwvCfF6ygx/NoFAmpxY00CGwMFCQPCZwAFCwkIBwIG
+FQoJCAsCBBYCAwECHgECF4AACgkQvCfF6ygx/NoKDAD8CvvdaGVqdb3sJhMU1wCm
++EutZXTUiv9NvrTLKFLWHQsBAPp3oASn6tu61Uoq/86gTLojkzAdoumGvvYu4f11
+1MkIuDgEanFjTRIKKwYBBAGXVQEFAQEHQK7Gfl5NOBBjVuzzEnLjCKoiyUylqB09
+hNQ7IGXG0C59AwEIB4h+BBgWCgAmFiEESq1tLeQNDRB3O/dwvCfF6ygx/NoFAmpx
+Y00CGwwFCQPCZwAACgkQvCfF6ygx/Nr5yAD/Un0Z4WS49cUUgW3X7wElcVE2HiUw
+WP17KqLUA8dLpuUA/jcq4NvGNtdV7YNaDGwMqe9nrFZki4U7u0SAwSZ1LrsL
+=kO5l
+-----END PGP PUBLIC KEY BLOCK-----
+KEY
+}
 
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=''
@@ -171,23 +192,22 @@ trap 'rm -rf "$WORKDIR"' EXIT
 # The fingerprint is checked BEFORE the key is added, never after. `pacman-key
 # --add` imports whatever bytes it is handed; with SigLevel = Required the
 # imported key then decides what pacman will silently install on every -Syu. A
-# substituted key at this step is the whole ballgame, so the check fails closed.
+# wrong key at this step is the whole ballgame, so the check fails closed.
 say "Trusting the repository signing key"
 
 if $SUDO pacman-key --list-keys "$KEY_FPR" >/dev/null 2>&1; then
     note "already in the pacman keyring — nothing to do"
 else
-    curl -fsSL "$KEY_URL" -o "$WORKDIR/${REPO_NAME}.gpg" \
-        || die "could not download the signing key from $KEY_URL"
+    signing_key > "$WORKDIR/${REPO_NAME}.gpg"
 
-    # Read the fingerprint out of the downloaded file without importing it
+    # Read the fingerprint out of the key file without importing it
     # anywhere. --with-colons gives a stable machine-readable field; the "fpr"
     # record's 10th field is the full fingerprint.
     got="$(gpg --batch --with-colons --import-options show-only --import \
              "$WORKDIR/${REPO_NAME}.gpg" 2>/dev/null \
            | awk -F: '/^fpr:/ {print $10; exit}')"
 
-    [ -n "$got" ] || die "could not read a fingerprint from the downloaded key"
+    [ -n "$got" ] || die "could not read a fingerprint from the signing key in this script"
 
     if [ "$got" != "$KEY_FPR" ]; then
         die "SIGNING KEY FINGERPRINT MISMATCH — refusing to trust it.
